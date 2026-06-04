@@ -4,7 +4,7 @@ import java.util.UUID;
 
 import org.jboss.logging.Logger;
 
-import jakarta.enterprise.context.ApplicationScoped;
+import javax.enterprise.context.ApplicationScoped;
 import ma.orange.poc.model.ServiceRequest;
 
 /**
