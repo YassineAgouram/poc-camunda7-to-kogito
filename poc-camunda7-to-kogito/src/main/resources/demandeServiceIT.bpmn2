@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn2:definitions xmlns:bpmn2="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                   xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                   xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                   xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                   xmlns:drools="http://www.jboss.org/drools"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   id="_DemandeServiceIT_Definitions"
+                   exporter="Kogito Modeler"
+                   exporterVersion="10.1.0"
+                   targetNamespace="https://kie.apache.org/bpmn">
+
+  <!-- ================= Types de donnees ================= -->
+  <bpmn2:itemDefinition id="_requestItem" structureRef="ma.orange.poc.model.ServiceRequest"/>
+  <bpmn2:itemDefinition id="_booleanItem" structureRef="java.lang.Boolean"/>
+
+  <!-- ================= Interfaces des Service Tasks (remplacent les JavaDelegate Camunda) =========
+       interface name = FQCN du bean CDI ; operation name = methode appelee.
+  ================================================================================================ -->
+  <bpmn2:interface id="_iface_provision" name="ma.orange.poc.service.ProvisioningService"
+                   implementationRef="ma.orange.poc.service.ProvisioningService">
+    <bpmn2:operation id="_op_provision" name="provision" implementationRef="provision"/>
+  </bpmn2:interface>
+  <bpmn2:interface id="_iface_notifySuccess" name="ma.orange.poc.service.NotificationService"
+                   implementationRef="ma.orange.poc.service.NotificationService">
+    <bpmn2:operation id="_op_notifySuccess" name="notifySuccess" implementationRef="notifySuccess"/>
+  </bpmn2:interface>
+  <bpmn2:interface id="_iface_notifyReject" name="ma.orange.poc.service.NotificationService"
+                   implementationRef="ma.orange.poc.service.NotificationService">
+    <bpmn2:operation id="_op_notifyReject" name="notifyRejection" implementationRef="notifyRejection"/>
+  </bpmn2:interface>
+
+  <bpmn2:process id="DemandeServiceIT" name="Demande de service IT" isExecutable="true"
+                 processType="Public">
+
+    <!-- ================= Variables de processus ================= -->
+    <bpmn2:property id="request" itemSubjectRef="_requestItem" name="request"/>
+    <bpmn2:property id="approved" itemSubjectRef="_booleanItem" name="approved"/>
+
+    <!-- ================= Evenement de debut ================= -->
+    <bpmn2:startEvent id="StartEvent_1" name="StartService">
+      <bpmn2:outgoing>_start_to_demande</bpmn2:outgoing>
+    </bpmn2:startEvent>
+
+    <!-- ================= Tache utilisateur : remplir la demande (groupe employees) ================= -->
+    <bpmn2:userTask id="DemandeService" name="Remplir demande de service IT">
+      <bpmn2:incoming>_start_to_demande</bpmn2:incoming>
+      <bpmn2:outgoing>_demande_to_valid</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="DemandeService_request_in" drools:dtype="ma.orange.poc.model.ServiceRequest"
+                         itemSubjectRef="_requestItem" name="request"/>
+        <bpmn2:dataOutput id="DemandeService_request_out" drools:dtype="ma.orange.poc.model.ServiceRequest"
+                          itemSubjectRef="_requestItem" name="request"/>
+        <bpmn2:inputSet>
+          <bpmn2:dataInputRefs>DemandeService_request_in</bpmn2:dataInputRefs>
+        </bpmn2:inputSet>
+        <bpmn2:outputSet>
+          <bpmn2:dataOutputRefs>DemandeService_request_out</bpmn2:dataOutputRefs>
+        </bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:sourceRef>request</bpmn2:sourceRef>
+        <bpmn2:targetRef>DemandeService_request_in</bpmn2:targetRef>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataOutputAssociation>
+        <bpmn2:sourceRef>DemandeService_request_out</bpmn2:sourceRef>
+        <bpmn2:targetRef>request</bpmn2:targetRef>
+      </bpmn2:dataOutputAssociation>
+      <bpmn2:potentialOwner>
+        <bpmn2:resourceAssignmentExpression>
+          <bpmn2:formalExpression>employees</bpmn2:formalExpression>
+        </bpmn2:resourceAssignmentExpression>
+      </bpmn2:potentialOwner>
+    </bpmn2:userTask>
+
+    <!-- ================= Tache utilisateur : valider (groupe managers) ================= -->
+    <bpmn2:userTask id="DemandValidation" name="Valider la demande">
+      <bpmn2:incoming>_demande_to_valid</bpmn2:incoming>
+      <bpmn2:outgoing>_valid_to_gw</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="DemandValidation_request_in" drools:dtype="ma.orange.poc.model.ServiceRequest"
+                         itemSubjectRef="_requestItem" name="request"/>
+        <bpmn2:dataOutput id="DemandValidation_approved_out" drools:dtype="java.lang.Boolean"
+                          itemSubjectRef="_booleanItem" name="approved"/>
+        <bpmn2:inputSet>
+          <bpmn2:dataInputRefs>DemandValidation_request_in</bpmn2:dataInputRefs>
+        </bpmn2:inputSet>
+        <bpmn2:outputSet>
+          <bpmn2:dataOutputRefs>DemandValidation_approved_out</bpmn2:dataOutputRefs>
+        </bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:sourceRef>request</bpmn2:sourceRef>
+        <bpmn2:targetRef>DemandValidation_request_in</bpmn2:targetRef>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataOutputAssociation>
+        <bpmn2:sourceRef>DemandValidation_approved_out</bpmn2:sourceRef>
+        <bpmn2:targetRef>approved</bpmn2:targetRef>
+      </bpmn2:dataOutputAssociation>
+      <bpmn2:potentialOwner>
+        <bpmn2:resourceAssignmentExpression>
+          <bpmn2:formalExpression>managers</bpmn2:formalExpression>
+        </bpmn2:resourceAssignmentExpression>
+      </bpmn2:potentialOwner>
+    </bpmn2:userTask>
+
+    <!-- ================= Passerelle exclusive : decision ================= -->
+    <bpmn2:exclusiveGateway id="Gateway_1" name="Decision" gatewayDirection="Diverging"
+                            default="_gw_to_reject">
+      <bpmn2:incoming>_valid_to_gw</bpmn2:incoming>
+      <bpmn2:outgoing>_gw_to_prov</bpmn2:outgoing>
+      <bpmn2:outgoing>_gw_to_reject</bpmn2:outgoing>
+    </bpmn2:exclusiveGateway>
+
+    <!-- ================= Service Task : provisioning automatique (ex ProvisioningDelegate) ========= -->
+    <bpmn2:serviceTask id="Provisioning" name="Provisioning automatique"
+                       implementation="Java" operationRef="_op_provision">
+      <bpmn2:incoming>_gw_to_prov</bpmn2:incoming>
+      <bpmn2:outgoing>_prov_to_success</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="Provisioning_in" drools:dtype="ma.orange.poc.model.ServiceRequest"
+                         itemSubjectRef="_requestItem" name="Parameter"/>
+        <bpmn2:dataOutput id="Provisioning_out" drools:dtype="ma.orange.poc.model.ServiceRequest"
+                          itemSubjectRef="_requestItem" name="Result"/>
+        <bpmn2:inputSet>
+          <bpmn2:dataInputRefs>Provisioning_in</bpmn2:dataInputRefs>
+        </bpmn2:inputSet>
+        <bpmn2:outputSet>
+          <bpmn2:dataOutputRefs>Provisioning_out</bpmn2:dataOutputRefs>
+        </bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:sourceRef>request</bpmn2:sourceRef>
+        <bpmn2:targetRef>Provisioning_in</bpmn2:targetRef>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataOutputAssociation>
+        <bpmn2:sourceRef>Provisioning_out</bpmn2:sourceRef>
+        <bpmn2:targetRef>request</bpmn2:targetRef>
+      </bpmn2:dataOutputAssociation>
+    </bpmn2:serviceTask>
+
+    <!-- ================= Service Task : notifier succes (ex SuccessDelegate + Kafka) ========= -->
+    <bpmn2:serviceTask id="NotifySuccess" name="Notifier succes"
+                       implementation="Java" operationRef="_op_notifySuccess">
+      <bpmn2:incoming>_prov_to_success</bpmn2:incoming>
+      <bpmn2:outgoing>_success_to_end</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="NotifySuccess_in" drools:dtype="ma.orange.poc.model.ServiceRequest"
+                         itemSubjectRef="_requestItem" name="Parameter"/>
+        <bpmn2:dataOutput id="NotifySuccess_out" drools:dtype="ma.orange.poc.model.ServiceRequest"
+                          itemSubjectRef="_requestItem" name="Result"/>
+        <bpmn2:inputSet>
+          <bpmn2:dataInputRefs>NotifySuccess_in</bpmn2:dataInputRefs>
+        </bpmn2:inputSet>
+        <bpmn2:outputSet>
+          <bpmn2:dataOutputRefs>NotifySuccess_out</bpmn2:dataOutputRefs>
+        </bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:sourceRef>request</bpmn2:sourceRef>
+        <bpmn2:targetRef>NotifySuccess_in</bpmn2:targetRef>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataOutputAssociation>
+        <bpmn2:sourceRef>NotifySuccess_out</bpmn2:sourceRef>
+        <bpmn2:targetRef>request</bpmn2:targetRef>
+      </bpmn2:dataOutputAssociation>
+    </bpmn2:serviceTask>
+
+    <!-- ================= Service Task : notifier refus (ex NotifyDelegate + Kafka) ========= -->
+    <bpmn2:serviceTask id="NotifyReject" name="Notifier refus"
+                       implementation="Java" operationRef="_op_notifyReject">
+      <bpmn2:incoming>_gw_to_reject</bpmn2:incoming>
+      <bpmn2:outgoing>_reject_to_end</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="NotifyReject_in" drools:dtype="ma.orange.poc.model.ServiceRequest"
+                         itemSubjectRef="_requestItem" name="Parameter"/>
+        <bpmn2:dataOutput id="NotifyReject_out" drools:dtype="ma.orange.poc.model.ServiceRequest"
+                          itemSubjectRef="_requestItem" name="Result"/>
+        <bpmn2:inputSet>
+          <bpmn2:dataInputRefs>NotifyReject_in</bpmn2:dataInputRefs>
+        </bpmn2:inputSet>
+        <bpmn2:outputSet>
+          <bpmn2:dataOutputRefs>NotifyReject_out</bpmn2:dataOutputRefs>
+        </bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:sourceRef>request</bpmn2:sourceRef>
+        <bpmn2:targetRef>NotifyReject_in</bpmn2:targetRef>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataOutputAssociation>
+        <bpmn2:sourceRef>NotifyReject_out</bpmn2:sourceRef>
+        <bpmn2:targetRef>request</bpmn2:targetRef>
+      </bpmn2:dataOutputAssociation>
+    </bpmn2:serviceTask>
+
+    <!-- ================= Evenements de fin ================= -->
+    <bpmn2:endEvent id="EndEvent_OK" name="CloseService (OK)">
+      <bpmn2:incoming>_success_to_end</bpmn2:incoming>
+    </bpmn2:endEvent>
+    <bpmn2:endEvent id="EndEvent_KO" name="CloseService (Refus)">
+      <bpmn2:incoming>_reject_to_end</bpmn2:incoming>
+    </bpmn2:endEvent>
+
+    <!-- ================= Flux de sequence ================= -->
+    <bpmn2:sequenceFlow id="_start_to_demande" sourceRef="StartEvent_1" targetRef="DemandeService"/>
+    <bpmn2:sequenceFlow id="_demande_to_valid" sourceRef="DemandeService" targetRef="DemandValidation"/>
+    <bpmn2:sequenceFlow id="_valid_to_gw" sourceRef="DemandValidation" targetRef="Gateway_1"/>
+    <bpmn2:sequenceFlow id="_gw_to_prov" name="Accepted" sourceRef="Gateway_1" targetRef="Provisioning">
+      <bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java">return approved != null &amp;&amp; approved.booleanValue();</bpmn2:conditionExpression>
+    </bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="_gw_to_reject" name="Rejected" sourceRef="Gateway_1" targetRef="NotifyReject"/>
+    <bpmn2:sequenceFlow id="_prov_to_success" sourceRef="Provisioning" targetRef="NotifySuccess"/>
+    <bpmn2:sequenceFlow id="_success_to_end" sourceRef="NotifySuccess" targetRef="EndEvent_OK"/>
+    <bpmn2:sequenceFlow id="_reject_to_end" sourceRef="NotifyReject" targetRef="EndEvent_KO"/>
+  </bpmn2:process>
+
+  <!-- ================= Diagramme (DI) ================= -->
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="DemandeServiceIT">
+      <bpmndi:BPMNShape id="StartEvent_1_di" bpmnElement="StartEvent_1">
+        <dc:Bounds x="120" y="200" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DemandeService_di" bpmnElement="DemandeService">
+        <dc:Bounds x="210" y="178" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DemandValidation_di" bpmnElement="DemandValidation">
+        <dc:Bounds x="360" y="178" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_1_di" bpmnElement="Gateway_1" isMarkerVisible="true">
+        <dc:Bounds x="510" y="193" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Provisioning_di" bpmnElement="Provisioning">
+        <dc:Bounds x="620" y="280" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="NotifySuccess_di" bpmnElement="NotifySuccess">
+        <dc:Bounds x="770" y="280" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="NotifyReject_di" bpmnElement="NotifyReject">
+        <dc:Bounds x="620" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_OK_di" bpmnElement="EndEvent_OK">
+        <dc:Bounds x="920" y="302" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_KO_di" bpmnElement="EndEvent_KO">
+        <dc:Bounds x="770" y="102" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="_start_to_demande_di" bpmnElement="_start_to_demande">
+        <di:waypoint x="156" y="218"/><di:waypoint x="210" y="218"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="_demande_to_valid_di" bpmnElement="_demande_to_valid">
+        <di:waypoint x="310" y="218"/><di:waypoint x="360" y="218"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="_valid_to_gw_di" bpmnElement="_valid_to_gw">
+        <di:waypoint x="460" y="218"/><di:waypoint x="510" y="218"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="_gw_to_prov_di" bpmnElement="_gw_to_prov">
+        <di:waypoint x="535" y="243"/><di:waypoint x="535" y="320"/><di:waypoint x="620" y="320"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="_gw_to_reject_di" bpmnElement="_gw_to_reject">
+        <di:waypoint x="535" y="193"/><di:waypoint x="535" y="120"/><di:waypoint x="620" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="_prov_to_success_di" bpmnElement="_prov_to_success">
+        <di:waypoint x="720" y="320"/><di:waypoint x="770" y="320"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="_success_to_end_di" bpmnElement="_success_to_end">
+        <di:waypoint x="870" y="320"/><di:waypoint x="920" y="320"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="_reject_to_end_di" bpmnElement="_reject_to_end">
+        <di:waypoint x="720" y="120"/><di:waypoint x="770" y="120"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn2:definitions>

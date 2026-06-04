@@ -1,0 +1,106 @@
+# =====================================================================================
+#  Service applicatif Kogito (process service "DemandeServiceIT")
+#  L'image est construite localement dans le daemon Docker de Minikube
+#  (voir scripts/deploy-minikube.sh), d'ou imagePullPolicy: Never.
+# =====================================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kogito-app
+  namespace: kogito-poc
+  labels:
+    app: kogito-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kogito-app
+  template:
+    metadata:
+      labels:
+        app: kogito-app
+    spec:
+      containers:
+        - name: kogito-app
+          image: poc-camunda7-to-kogito:1.0.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            # --- Profil Quarkus : active le bloc %prod de application.properties ---
+            - name: QUARKUS_PROFILE
+              value: "prod"
+            # --- Persistance PostgreSQL (Story 2.4 / 3.3) ---
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+            - name: JDBC_URL
+              value: "jdbc:postgresql://postgres:5432/kogito"
+            # --- Messagerie Kafka (Story 2.4) ---
+            - name: KAFKA_BOOTSTRAP
+              value: "kafka:9092"
+            # --- Securite OIDC / Keycloak (Story 2.2) ---
+            - name: OIDC_AUTH_SERVER_URL
+              value: "http://keycloak:8080/realms/kogito"
+            - name: OIDC_CLIENT_ID
+              value: "kogito-app"
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: kogito-app-secret
+                  key: OIDC_CLIENT_SECRET
+          readinessProbe:
+            httpGet:
+              path: /q/health/ready
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /q/health/live
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kogito-app-secret
+  namespace: kogito-poc
+type: Opaque
+stringData:
+  # Doit correspondre au secret du client confidentiel "kogito-app" dans le realm Keycloak.
+  OIDC_CLIENT_SECRET: "kogito-app-secret"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kogito-app
+  namespace: kogito-poc
+  labels:
+    app: kogito-app
+spec:
+  selector:
+    app: kogito-app
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+  type: ClusterIP

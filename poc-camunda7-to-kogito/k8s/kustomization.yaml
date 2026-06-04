@@ -1,0 +1,27 @@
+# =====================================================================================
+#  Kustomization (optionnel) : applique l'ensemble du PoC en une commande
+#    kubectl apply -k k8s/
+#  Le realm Keycloak est genere en ConfigMap depuis keycloak/realm-export.json.
+#  NB : l'image conteneur doit avoir ete construite au prealable dans Minikube
+#       (voir scripts/deploy-minikube.sh, etapes 1 a 3).
+# =====================================================================================
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: kogito-poc
+
+resources:
+  - 00-namespace.yaml
+  - 10-postgres.yaml
+  - 20-kafka.yaml
+  - 30-keycloak.yaml
+  - 40-app.yaml
+  - 50-networkpolicy.yaml
+
+configMapGenerator:
+  - name: keycloak-realm
+    files:
+      - realm-export.json=../keycloak/realm-export.json
+
+generatorOptions:
+  disableNameSuffixHash: true

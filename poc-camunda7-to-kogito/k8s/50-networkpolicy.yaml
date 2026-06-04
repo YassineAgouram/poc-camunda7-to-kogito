@@ -1,0 +1,33 @@
+# =====================================================================================
+#  NetworkPolicies (Story 2.2 — securite plateforme)
+#  Modele "zero-trust" minimal :
+#   1. Tout le trafic entrant est refuse par defaut dans le namespace.
+#   2. Le trafic est autorise uniquement entre pods du meme namespace.
+#  NB : necessite un CNI qui applique les NetworkPolicies.
+#       Demarrer Minikube avec :  minikube start --cni=calico
+#       Sans CNI compatible, ces regles sont ignorees (le PoC fonctionne quand meme).
+# =====================================================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: kogito-poc
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-same-namespace
+  namespace: kogito-poc
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kogito-poc
